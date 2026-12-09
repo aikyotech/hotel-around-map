@@ -23,10 +23,16 @@ export const CATEGORY_COLOR_PALETTE = [
   '#06b6d4', '#ec4899', '#f97316', '#14b8a6', '#6366f1',
 ];
 
-export const CATEGORY_EMOJI_PALETTE = [
-  '🍴', '🍜', '🍣', '🍺', '☕', '🍰', '🎉', '🎆', '🎭', '⛩️',
-  '🏯', '🌸', '♨️', '🗾', '🏖️', '🚶', '🛍️', '📷', '🎨', '📍',
+// Grouped so staff can find e.g. a car (カーシェア) or washing machine (コインランドリー) quickly.
+export const CATEGORY_EMOJI_GROUPS: { label: string; emojis: string[] }[] = [
+  { label: '飲食', emojis: ['🍴', '🍜', '🍣', '🍱', '🍛', '🍕', '🍔', '🍺', '🍶', '🍷', '☕', '🍰', '🍦', '🥐'] },
+  { label: '交通・移動', emojis: ['🚗', '🚙', '🚕', '🚌', '🚃', '🚉', '🚲', '🛵', '✈️', '⛴️', '🅿️', '⛽', '🔌', '🚶'] },
+  { label: '生活・サービス', emojis: ['🧺', '👕', '🏪', '🛒', '🏧', '💴', '🏥', '💊', '📮', '🏦', '💇', '🚻', '📶', '🔑'] },
+  { label: '観光・体験', emojis: ['♨️', '⛩️', '🏯', '🌸', '🗾', '🏖️', '⛰️', '🌳', '🏛️', '🖼️', '🎨', '📷', '🎭', '🎉', '🎆'] },
+  { label: '買い物・その他', emojis: ['🛍️', '🎁', '📚', '👶', '🐶', '♿', '💡', '⭐', '❤️', 'ℹ️', '📍'] },
 ];
+
+export const CATEGORY_EMOJI_PALETTE = CATEGORY_EMOJI_GROUPS.flatMap((g) => g.emojis);
 
 export interface MultiLangString {
   ja: string;
