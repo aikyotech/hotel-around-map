@@ -28,7 +28,7 @@ import {
   ExternalLink,
   Upload
 } from 'lucide-react';
-import { Spot, SpotCategory, SystemStats, LANGUAGE_LABELS, LanguageCode, CalendarEvent, DEFAULT_HOTEL_CONFIG, CATEGORY_COLOR_PALETTE, CATEGORY_EMOJI_PALETTE } from '../types';
+import { Spot, SpotCategory, SystemStats, LANGUAGE_LABELS, LanguageCode, CalendarEvent, DEFAULT_HOTEL_CONFIG, CATEGORY_COLOR_PALETTE, CATEGORY_EMOJI_PALETTE, CATEGORY_EMOJI_GROUPS } from '../types';
 import { formatCalendarEventDate } from '../utils';
 
 // sessionStorage key that keeps staff logged in until the browser tab is closed.
@@ -42,6 +42,7 @@ interface GeocodeResult {
   title: string;
   latitude: number;
   longitude: number;
+  precision?: 'exact' | 'approximate';
 }
 
 // Reused by both the hotel settings form and the spot editor: lets staff type a Japanese
@@ -53,20 +54,34 @@ function AddressSearchBox({ onSelect, adminToken }: { onSelect: (lat: number, ln
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [applied, setApplied] = useState<GeocodeResult | null>(null);
 
+  const apply = (r: GeocodeResult) => {
+    onSelect(r.latitude, r.longitude);
+    setApplied(r);
+  };
+
+  // The top match is applied to the pin right away (previously staff had to notice and click a
+  // candidate in the list, so typing an address looked like it did nothing). Other candidates
+  // stay listed so the pin can be switched with one tap.
   const handleSearch = async () => {
     if (!query.trim()) return;
     setIsSearching(true);
     setError('');
     setResults([]);
+    setApplied(null);
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(query.trim())}`, {
         headers: { 'x-admin-token': adminToken },
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '住所検索に失敗しました');
-      if (data.length === 0) setError('該当する住所が見つかりませんでした。');
-      setResults(data);
+      if (data.length === 0) {
+        setError('該当する住所が見つかりませんでした。番地を省いた住所や、GoogleマップのURLでもお試しください。');
+      } else {
+        apply(data[0]);
+      }
+      setResults(data.length > 1 ? data : []);
     } catch (e: any) {
       setError(e?.message || '住所検索に失敗しました');
     } finally {
@@ -97,6 +112,15 @@ function AddressSearchBox({ onSelect, adminToken }: { onSelect: (lat: number, ln
         </button>
       </div>
       {error && <p className="text-[10px] text-rose-600 font-semibold">{error}</p>}
+      {applied && (
+        <p className={`text-[10px] font-semibold ${applied.precision === 'approximate' ? 'text-amber-600' : 'text-emerald-600'}`}>
+          ✓ 「{applied.title}」の位置を地図に反映しました
+          {applied.precision === 'approximate' && '（番地まで特定できなかったため付近の位置です。地図のピンを動かして調整してください）'}
+        </p>
+      )}
+      {results.length > 0 && (
+        <span className="block text-[10px] text-slate-400">違う場所の場合は、下の候補から選び直せます</span>
+      )}
       {results.length > 0 && (
         <div className="space-y-0.5 max-h-32 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
           {results.map((r, i) => (
@@ -104,11 +128,13 @@ function AddressSearchBox({ onSelect, adminToken }: { onSelect: (lat: number, ln
               type="button"
               key={i}
               onClick={() => {
-                onSelect(r.latitude, r.longitude);
+                apply(r);
                 setResults([]);
                 setQuery(r.title);
               }}
-              className="w-full text-left px-3 py-2 text-[11px] hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer"
+              className={`w-full text-left px-3 py-2 text-[11px] hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer ${
+                applied === r ? 'bg-emerald-50' : ''
+              }`}
             >
               <span className="truncate">{r.title}</span>
               <span className="text-[9px] text-slate-400 font-mono shrink-0">{r.latitude.toFixed(4)}, {r.longitude.toFixed(4)}</span>
@@ -242,12 +268,19 @@ function CategoryManager({ categories, adminFetch, onChange }: {
       </div>
       <div>
         <span className="block text-[10px] font-semibold text-slate-500 mb-1">絵文字を選択</span>
-        <PaletteGrid
-          options={CATEGORY_EMOJI_PALETTE}
-          value={draftEmoji}
-          onSelect={setDraftEmoji}
-          kind="emoji"
-        />
+        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+          {CATEGORY_EMOJI_GROUPS.map(group => (
+            <div key={group.label}>
+              <span className="block text-[9px] font-semibold text-slate-400 mb-1">{group.label}</span>
+              <PaletteGrid
+                options={group.emojis}
+                value={draftEmoji}
+                onSelect={setDraftEmoji}
+                kind="emoji"
+              />
+            </div>
+          ))}
+        </div>
       </div>
       {error && <p className="text-[10px] text-rose-600 font-semibold">{error}</p>}
       <div className="flex justify-end gap-2 pt-1">
@@ -501,6 +534,40 @@ export default function CmsView({ onBackToGuest }: CmsViewProps) {
 
     return () => clearTimeout(timer);
   }, [isAuthenticated, isEditing, hotelConfig.latitude, hotelConfig.longitude]);
+
+  // Pasting a Google Maps link also places the pin (coordinates are read from the URL; short
+  // maps.app.goo.gl links are expanded by the worker).
+  const [mapsUrlStatus, setMapsUrlStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const lastResolvedMapsUrl = useRef<string>('');
+  const applyMapsUrlLocation = async (rawUrl: string) => {
+    const url = rawUrl.trim();
+    if (!url || url === lastResolvedMapsUrl.current) return;
+    if (!/^https?:\/\/(?:[\w-]+\.)*(?:google\.[a-z.]+|goo\.gl)\//i.test(url)) {
+      setMapsUrlStatus(null);
+      return;
+    }
+    lastResolvedMapsUrl.current = url;
+    setMapsUrlStatus({ ok: true, message: 'URLから位置を読み取り中…' });
+    try {
+      const res = await fetch(`/api/maps-url?url=${encodeURIComponent(url)}`, {
+        headers: { 'x-admin-token': adminToken },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '位置を読み取れませんでした');
+      setCurrentSpot(prev => prev ? { ...prev, latitude: Number(Number(data.latitude).toFixed(6)), longitude: Number(Number(data.longitude).toFixed(6)) } : prev);
+      setMapsUrlStatus({ ok: true, message: '✓ GoogleマップURLの位置を地図に反映しました' });
+    } catch (e: any) {
+      lastResolvedMapsUrl.current = '';
+      setMapsUrlStatus({ ok: false, message: `${e?.message || '位置を読み取れませんでした'}。住所検索か地図のクリックで位置を設定してください。` });
+    }
+  };
+
+  // When a different spot is opened, its saved URL counts as already applied, so simply
+  // focusing/leaving the field doesn't overwrite a pin staff adjusted by hand.
+  useEffect(() => {
+    lastResolvedMapsUrl.current = (currentSpot?.google_maps_url || '').trim();
+    setMapsUrlStatus(null);
+  }, [currentSpot?.id]);
 
   // Set up and sync Spot Map
   useEffect(() => {
@@ -1275,10 +1342,18 @@ export default function CmsView({ onBackToGuest }: CmsViewProps) {
                       placeholder="例: https://maps.app.goo.gl/... または https://www.google.com/maps/place/..."
                       value={currentSpot.google_maps_url || ''}
                       onChange={(e) => setCurrentSpot({ ...currentSpot, google_maps_url: e.target.value })}
+                      onBlur={(e) => applyMapsUrlLocation(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900"
                     />
+                    {mapsUrlStatus && (
+                      <p className={`text-[10px] font-semibold mt-1 ${mapsUrlStatus.ok ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        {mapsUrlStatus.message}
+                      </p>
+                    )}
                     <p className="text-[10px] text-slate-400 mt-1">
-                      ※ 登録すると、ゲスト画面のスポット一覧やポップアップに「Googleマップで開く」ボタンが表示され、ユーザーが直接店舗の位置をGoogleマップアプリで開けるようになります。
+                      ※ 位置の設定は上の「住所から検索」だけで完了します。URLは任意です。
+                      URLを貼り付けた場合は、その場所の位置も自動で地図に反映されます。
+                      登録すると、ゲスト画面に「Googleマップで開く」ボタンが表示されます。
                     </p>
                   </div>
 

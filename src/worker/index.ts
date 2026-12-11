@@ -30,7 +30,13 @@ import {
   type HotelConfig,
 } from './db';
 import { runExternalRefresh } from './external-sources';
-import { geocodeAddress } from './geocode';
+import {
+  extractLatLngFromGoogleMapsUrl,
+  extractQueryFromGoogleMapsUrl,
+  geocodeAddress,
+  isGoogleMapsUrl,
+  resolveGoogleMapsUrl,
+} from './geocode';
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -214,6 +220,32 @@ app.get('/api/geocode', requireAdmin, async (c) => {
     return c.json(results);
   } catch (e: any) {
     return c.json({ error: '住所検索に失敗しました', details: e?.message || String(e) }, 500);
+  }
+});
+
+// ---- Google Maps URL -> coordinates (CMS-only) ----
+// Staff often already have the shop's Google Maps link. Pasting it should be enough to place
+// the pin: coordinates are read straight from the URL, short links are expanded first, and a
+// URL that only carries a place name falls back to address geocoding.
+app.get('/api/maps-url', requireAdmin, async (c) => {
+  const url = (c.req.query('url') || '').trim();
+  if (!isGoogleMapsUrl(url)) {
+    return c.json({ error: 'GoogleマップのURLではありません' }, 400);
+  }
+  try {
+    const resolved = await resolveGoogleMapsUrl(url);
+    const coords = extractLatLngFromGoogleMapsUrl(resolved);
+    if (coords) return c.json({ ...coords, resolvedUrl: resolved, source: 'url' });
+    const query = extractQueryFromGoogleMapsUrl(resolved);
+    if (query) {
+      const results = await geocodeAddress(query);
+      if (results.length > 0) {
+        return c.json({ latitude: results[0].latitude, longitude: results[0].longitude, resolvedUrl: resolved, source: 'geocode', title: results[0].title });
+      }
+    }
+    return c.json({ error: 'このURLから位置を読み取れませんでした' }, 404);
+  } catch (e: any) {
+    return c.json({ error: 'GoogleマップURLの読み取りに失敗しました', details: e?.message || String(e) }, 500);
   }
 });
 
