@@ -172,12 +172,12 @@ export async function deleteCategory(db: D1Database, id: string): Promise<'delet
 // ---- Calendar events (auto-fetched local listings without a reliable venue location) ----
 
 export async function getCalendarEvents(db: D1Database): Promise<CalendarEvent[]> {
-  const { results } = await db.prepare('SELECT * FROM calendar_events ORDER BY published_at DESC').all();
+  const { results } = await db.prepare('SELECT id, title, link, published_at, event_date FROM calendar_events ORDER BY published_at DESC').all();
   return (results ?? []).map((row) => ({
     id: row.id as string,
     title: row.title as string,
     link: (row.link as string) ?? undefined,
-    summary: (row.summary as string) ?? undefined,
+    summary: undefined,
     publishedAt: (row.published_at as string) ?? undefined,
     eventDate: (row.event_date as string) ?? undefined,
   }));
@@ -191,7 +191,7 @@ export async function replaceCalendarEvents(db: D1Database, events: CalendarEven
   );
   await db.batch([
     deleteStmt,
-    ...events.map((e) => insertStmt.bind(e.id, e.title, e.link ?? null, e.summary ?? null, e.publishedAt ?? null, e.eventDate ?? null, fetchedAt)),
+    ...events.map((e) => insertStmt.bind(e.id, e.title, e.link ?? null, null, e.publishedAt ?? null, e.eventDate ?? null, fetchedAt)),
   ]);
 }
 

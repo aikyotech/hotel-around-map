@@ -143,7 +143,7 @@ export const UI_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     selectLanguage: '言語を選択',
     eventCalendarButton: '周辺イベント情報',
     eventCalendarTitle: '周辺イベントカレンダー',
-    eventCalendarSubtitle: '道後温泉公式エリアガイドの最新情報です。会場の正確な位置は各リンク先でご確認ください。',
+    eventCalendarSubtitle: '出典は道後温泉公式エリアガイド（dogo.or.jp）と道後温泉コンソーシアム（dogo.jp）です。会場や最新情報は各リンク先でご確認ください。',
     eventCalendarViewDetails: '詳細を見る',
     eventCalendarEmpty: '現在、取得できているイベント情報はありません。'
   },
@@ -165,7 +165,7 @@ export const UI_TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     selectLanguage: 'Select Language',
     eventCalendarButton: 'Local Events',
     eventCalendarTitle: 'Local Event Calendar',
-    eventCalendarSubtitle: 'Latest listings from the Dogo Onsen official area guide. Check each link for the exact venue.',
+    eventCalendarSubtitle: 'Listings from the Dogo Onsen Official Area Guide (dogo.or.jp) and the Dogo Onsen Consortium (dogo.jp). Follow each link for venue details and updates.',
     eventCalendarViewDetails: 'View details',
     eventCalendarEmpty: 'No event information available right now.'
   }
