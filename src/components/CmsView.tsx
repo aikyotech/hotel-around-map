@@ -6,6 +6,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import QRCode from 'qrcode';
 import L from 'leaflet';
+import { addBaseMapTiles } from '../mapTiles';
 import { 
   ArrowLeft, 
   Plus, 
@@ -490,10 +491,7 @@ export default function CmsView({ onBackToGuest }: CmsViewProps) {
         });
         hotelMapInstanceRef.current = map;
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap'
-        }).addTo(map);
+        addBaseMapTiles(map);
 
         L.control.zoom({ position: 'topright' }).addTo(map);
 
@@ -594,10 +592,7 @@ export default function CmsView({ onBackToGuest }: CmsViewProps) {
         });
         spotMapInstanceRef.current = map;
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19,
-          attribution: '&copy; OpenStreetMap'
-        }).addTo(map);
+        addBaseMapTiles(map);
 
         L.control.zoom({ position: 'topright' }).addTo(map);
 

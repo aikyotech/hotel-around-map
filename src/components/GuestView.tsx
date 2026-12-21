@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { addBaseMapTiles } from '../mapTiles';
 import { motion, AnimatePresence, useDragControls, useMotionValue, animate } from 'motion/react';
 import { 
   MapPin, 
@@ -187,11 +188,7 @@ export default function GuestView() {
     mapInstanceRef.current = map;
     setMapLoaded(true);
 
-    // Load beautiful Voyager tile layers (fast, high-resolution, travel-vibe)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-    }).addTo(map);
+    addBaseMapTiles(map);
 
     // Initial load hotel marker
     const hotelHtml = `
