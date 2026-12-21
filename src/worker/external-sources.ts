@@ -19,6 +19,7 @@ const EVENT_FEED_URLS = [
   'https://www.dogo.or.jp/event_news-category/event/feed/',
   'https://dogo.jp/feed/',
 ];
+const USER_AGENT = 'HotelAroundMapBot/1.0 (+https://github.com/aikyotech/hotel-around-map)';
 
 // eventDate is a calendar date with no time-of-day meaning, so it must be serialized as
 // a plain YYYY-MM-DD string rather than a UTC instant (toISOString()). The Workers runtime's
@@ -68,7 +69,6 @@ function resolveEventDate(title: string, pubDate: Date | null): Date | null {
 interface ParsedRssItem {
   title: string;
   link: string;
-  summary: string;
   pubDate: Date | null;
   eventDate: Date | null;
   isUpcoming: boolean;
@@ -89,7 +89,7 @@ async function fetchEventDateFromPage(link: string): Promise<Date | null> {
   if (!link) return null;
   try {
     const res = await fetch(link, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HotelConciergeBot/1.0)' },
+      headers: { 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
@@ -116,7 +116,7 @@ async function fetchEventDateFromPage(link: string): Promise<Date | null> {
 
 async function fetchSingleRssFeed(feedUrl: string): Promise<ParsedRssItem[]> {
   const res = await fetch(feedUrl, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; HotelConciergeBot/1.0)' },
+    headers: { 'User-Agent': USER_AGENT },
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) {
@@ -124,7 +124,9 @@ async function fetchSingleRssFeed(feedUrl: string): Promise<ParsedRssItem[]> {
   }
 
   const xml = await res.text();
-  const parser = new XMLParser();
+  const parser = new XMLParser({
+    updateTag: (tag) => tag === 'description' || tag === 'content:encoded' ? false : tag,
+  });
   const parsed = parser.parse(xml);
   const rawItems = parsed?.rss?.channel?.item;
   const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];
@@ -136,10 +138,9 @@ async function fetchSingleRssFeed(feedUrl: string): Promise<ParsedRssItem[]> {
   const parsedItems = items.map((item: Record<string, unknown>) => {
     const title = decodeHtmlEntities(stripHtml(String(item.title ?? ''))) || '道後温泉エリアのイベント';
     const link = decodeHtmlEntities(String(item.link ?? '').trim());
-    const summary = decodeHtmlEntities(stripHtml(String(item.description ?? ''))).slice(0, 200);
     const pubDateRaw = item.pubDate ? new Date(String(item.pubDate)) : null;
     const pubDate = pubDateRaw && !isNaN(pubDateRaw.getTime()) ? pubDateRaw : null;
-    return { title, link, summary, pubDate, eventDate: resolveEventDate(title, pubDate) };
+    return { title, link, pubDate, eventDate: resolveEventDate(title, pubDate) };
   });
 
   return Promise.all(parsedItems.map(async (item): Promise<ParsedRssItem> => {
@@ -188,7 +189,7 @@ export async function fetchEventsFromRss(feedUrls: string[] = EVENT_FEED_URLS): 
       id: `calendar-event-${index}`,
       title: e.title,
       link: e.link || undefined,
-      summary: e.summary || undefined,
+      summary: '',
       publishedAt: e.pubDate ? e.pubDate.toISOString() : undefined,
       eventDate: e.eventDate ? toDateOnlyString(e.eventDate) : undefined,
     }));

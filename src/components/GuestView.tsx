@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { addBaseMapTiles } from '../mapTiles';
 import { motion, AnimatePresence, useDragControls, useMotionValue, animate } from 'motion/react';
 import { 
   MapPin, 
@@ -187,11 +188,7 @@ export default function GuestView() {
     mapInstanceRef.current = map;
     setMapLoaded(true);
 
-    // Load beautiful Voyager tile layers (fast, high-resolution, travel-vibe)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-    }).addTo(map);
+    addBaseMapTiles(map);
 
     // Initial load hotel marker
     const hotelHtml = `
@@ -536,7 +533,7 @@ export default function GuestView() {
                   <Calendar className="w-4.5 h-4.5 text-rose-500" />
                   {t('eventCalendarTitle')}
                 </h2>
-                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">{t('eventCalendarSubtitle')}</p>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{t('eventCalendarSubtitle')}</p>
               </div>
 
               <div ref={calendarContentRef} className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-3 touch-none">
@@ -546,9 +543,6 @@ export default function GuestView() {
                   calendarEvents.map(ev => (
                     <div key={ev.id} className="border border-slate-100 rounded-2xl p-4">
                       <p className="text-sm font-bold text-slate-800 leading-snug">{ev.title}</p>
-                      {ev.summary && (
-                        <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{ev.summary}</p>
-                      )}
                       <div className="flex items-center justify-between mt-2.5">
                         <span className="text-[10px] text-slate-400 font-medium">
                           {formatCalendarEventDate(ev, lang === 'ja' ? 'ja-JP' : 'en-US')}
